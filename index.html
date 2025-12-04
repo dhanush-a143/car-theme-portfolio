@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dhanush A | High Performance Portfolio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/@motionone/dom@10.12.0/dist/motionone.dom.min.js"></script>
+    
+    <!-- Automotive Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,300;0,400;0,700;0,900;1,700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'race-red': '#ef4444',
+                        'race-dark': '#0f0f10',
+                        'carbon': '#1a1a1c',
+                        'neon-blue': '#3b82f6'
+                    },
+                    fontFamily: {
+                        'sport': ['"Exo 2"', 'sans-serif'],
+                        'hud': ['"Orbitron"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050505;
+            color: #e2e8f0;
+            font-family: 'Exo 2', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Carbon Fiber Texture Effect */
+        .carbon-bg {
+            background-color: #111;
+            background-image: 
+                linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000),
+                linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+
+        /* Headlights Glow */
+        .glow-text {
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.7), 0 0 20px rgba(239, 68, 68, 0.5);
+        }
+        
+        .blue-glow {
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Speedometer Styles */
+        .gauge-container {
+            position: relative;
+            width: 150px;
+            height: 75px; /* Half circle */
+            overflow: hidden;
+            margin: 0 auto;
+        }
+        .gauge-body {
+            width: 150px;
+            height: 150px;
+            background: #334155;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .gauge-fill {
+            width: 150px;
+            height: 150px;
+            background: #ef4444;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            clip-path: polygon(0 50%, 100% 50%, 100% 0, 0 0);
+            transform-origin: center;
+            transform: rotate(0deg); /* JS will animate this */
+            transition: transform 1.5s cubic-bezier(0.1, 1.7, 0.5, 1);
+        }
+        .gauge-center {
+            width: 120px;
+            height: 120px;
+            background: #1a1a1c;
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            z-index: 10;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+        }
+
+        /* Project Card - Glass/Metallic */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #ef4444;
+            transition: all 0.3s ease;
+        }
+        .glass-panel:hover {
+            transform: skewX(-5deg) translateY(-5px);
+            border-color: #ef4444;
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.2);
+        }
+
+        /* Navigation Underline (Racing Stripe) */
+        .nav-link { position: relative; }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 3px;
+            bottom: -5px;
+            left: 0;
+            background: linear-gradient(90deg, #ef4444, #f59e0b);
+            transition: width 0.3s ease;
+            transform: skewX(-20deg);
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        /* Three JS Container */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.6;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f0f10; }
+        ::-webkit-scrollbar-thumb { background: #ef4444; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b91c1c; }
+
+        .skew-x-12-neg { transform: skewX(-12deg); }
+    </style>
+</head>
+<body class="selection:bg-race-red selection:text-white">
+
+    <!-- Three.js Warp Speed Background -->
+    <div id="canvas-container"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-transparent via-[#050505]/80 to-[#050505] z-[-1]"></div>
+
+    <!-- Navigation (Dashboard) -->
+    <nav class="fixed w-full z-50 bg-black/80 backdrop-blur-md border-b border-gray-800">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <a href="#" class="text-2xl font-hud font-bold italic tracking-wider text-white flex items-center gap-2">
+                <i data-feather="cpu" class="text-race-red"></i>
+                DHANUSH<span class="text-race-red">.A</span>
+            </a>
+            
+            <!-- Desktop Menu -->
+            <div class="hidden md:flex space-x-8 font-sport font-semibold tracking-wide uppercase text-sm">
+                <a href="#home" class="nav-link text-gray-300 hover:text-white">Start</a>
+                <a href="#about" class="nav-link text-gray-300 hover:text-white">Driver</a>
+                <a href="#skills" class="nav-link text-gray-300 hover:text-white">Specs</a>
+                <a href="#projects" class="nav-link text-gray-300 hover:text-white">Showroom</a>
+                <a href="#certifications" class="nav-link text-gray-300 hover:text-white">Trophies</a>
+                <a href="#contact" class="px-5 py-2 bg-race-red hover:bg-red-700 text-white rounded skew-x-12-neg transition-all transform hover:scale-105">
+                    <span class="block transform skew-x-12">Pit Stop</span>
+                </a>
+            </div>
+
+            <!-- Mobile Toggle -->
+            <button id="menu-button" class="md:hidden text-white"><i data-feather="menu"></i></button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-zinc-900 px-6 py-4 border-t border-gray-800">
+            <a href="#home" class="block py-2 text-gray-300">Home</a>
+            <a href="#about" class="block py-2 text-gray-300">About</a>
+            <a href="#skills" class="block py-2 text-gray-300">Skills</a>
+            <a href="#projects" class="block py-2 text-gray-300">Projects</a>
+            <a href="#contact" class="block py-2 text-race-red font-bold">Contact</a>
+        </div>
+    </nav>
+
+    <!-- Social Gear Shift (Fixed Right) -->
+    <div class="hidden md:flex flex-col items-center fixed top-1/3 right-6 z-40 gap-6">
+        <div class="h-20 w-1 bg-gray-700 rounded-full opacity-50"></div>
+        <a href="https://github.com/dhanush-a143" target="_blank" class="text-gray-400 hover:text-white transform hover:scale-125 transition-all"><i data-feather="github"></i></a>
+        <a href="https://www.linkedin.com/in/dhanush-allimuthu" target="_blank" class="text-gray-400 hover:text-blue-400 transform hover:scale-125 transition-all"><i data-feather="linkedin"></i></a>
+        <a href="mailto:dhanush7772k@gmail.com" class="text-gray-400 hover:text-race-red transform hover:scale-125 transition-all"><i data-feather="mail"></i></a>
+        <div class="h-20 w-1 bg-gray-700 rounded-full opacity-50"></div>
+    </div>
+
+    <!-- Hero Section -->
+    <section id="home" class="min-h-screen flex items-center pt-20 relative overflow-hidden">
+        <div class="container mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
+            <div data-aos="fade-right" data-aos-duration="1000">
+                <div class="inline-block px-3 py-1 mb-4 border border-race-red text-race-red text-xs font-bold uppercase tracking-widest rounded skew-x-12-neg">
+                    <span class="block transform skew-x-12">System Status: Online</span>
+                </div>
+                <h1 class="text-5xl md:text-7xl font-hud font-black mb-4 italic leading-tight">
+                    FULL THROTTLE <br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-race-red to-orange-500 glow-text">ENGINEERING</span>
+                </h1>
+                <p class="text-xl md:text-2xl text-gray-400 mb-8 font-sport font-light">
+                    Hi, I'm <span class="text-white font-bold">Dhanush</span>. <br>
+                    Cloud Engineer & Full Stack Developer.
+                </p>
+                <div class="flex gap-4">
+                    <a href="#projects" class="px-8 py-4 bg-white text-black font-bold font-hud rounded skew-x-12-neg hover:bg-gray-200 transition shadow-[0_0_20px_rgba(255,255,255,0.4)]">
+                        <span class="block transform skew-x-12">View Garage</span>
+                    </a>
+                    <a href="#contact" class="px-8 py-4 border border-white text-white font-bold font-hud rounded skew-x-12-neg hover:bg-white/10 transition">
+                        <span class="block transform skew-x-12">Contact Me</span>
+                    </a>
+                </div>
+            </div>
+            
+            <!-- 3D/Visual Element -->
+            <div class="relative hidden md:block" data-aos="fade-left" data-aos-duration="1200">
+                <!-- Circular HUD graphic representing a wheel or radar -->
+                <div class="w-96 h-96 border-4 border-dashed border-gray-700 rounded-full absolute top-10 right-10 animate-[spin_10s_linear_infinite]"></div>
+                <div class="w-80 h-80 border-2 border-race-red rounded-full absolute top-[72px] right-[72px] shadow-[0_0_30px_rgba(239,68,68,0.3)] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                    <div class="text-center">
+                        <span class="block text-5xl font-hud font-bold text-white">100%</span>
+                        <span class="text-sm text-gray-400 uppercase tracking-widest">Dedication</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section (The Driver) -->
+    <section id="about" class="py-20 bg-[#0a0a0a]">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl font-hud font-bold text-center mb-16 uppercase italic">
+                The <span class="text-race-red">Driver</span>
+            </h2>
+            <div class="flex flex-col md:flex-row items-center gap-12 bg-zinc-900/30 p-8 rounded-2xl border border-zinc-800">
+                <div class="md:w-1/3 flex justify-center">
+                    <div class="w-64 h-64 rounded-full overflow-hidden border-4 border-race-red shadow-[0_0_20px_rgba(239,68,68,0.4)] relative">
+                        <img src="/photo.jpg" alt="Dhanush" class="w-full h-full object-cover">
+                        <!-- Shine effect -->
+                        <div class="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent"></div>
+                    </div>
+                </div>
+                <div class="md:w-2/3 space-y-6">
+                    <h3 class="text-2xl font-bold font-hud text-white">Dhanush A</h3>
+                    <p class="text-gray-400 leading-relaxed font-sport text-lg">
+                        I am a Cloud Engineer in the making, currently cruising through my B.E. in Computer Science at <span class="text-white">The Kavery Engineering College</span>. With a CGPA of <span class="text-race-red font-bold">8.03</span>, I maintain high performance in both academics and practical application.
+                    </p>
+                    <p class="text-gray-400 leading-relaxed font-sport text-lg">
+                        My engine runs on <span class="text-blue-400">AWS</span>, <span class="text-yellow-400">Python</span>, and <span class="text-green-400">Full Stack Development</span>. I've tuned my skills through rigorous masterclasses and internships, ready to deploy scalable solutions on the track of technology.
+                    </p>
+                    
+                    <div class="flex flex-wrap gap-4 pt-4">
+                        <a href="https://drive.usercontent.google.com/uc?id=1McxCMOCMWkQrz-y2YkVVQ54rfXi0_DmU&export=download" class="flex items-center gap-2 text-race-red hover:text-white transition group">
+                            <i data-feather="download-cloud"></i>
+                            <span class="border-b border-race-red group-hover:border-white">Download Specs (Resume)</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Skills (Under the Hood / Dashboard) -->
+    <section id="skills" class="py-20 relative">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl font-hud font-bold text-center mb-16 uppercase italic">
+                Under the <span class="text-neon-blue">Hood</span>
+            </h2>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+                <!-- Skill 1 -->
+                <div class="text-center" data-aos="zoom-in" data-aos-delay="0">
+                    <div class="gauge-container">
+                        <div class="gauge-body"></div>
+                        <div class="gauge-fill" style="transform: rotate(160deg);"></div> <!-- 160deg is approx 90% -->
+                        <div class="gauge-center"><span class="font-hud font-bold text-white text-xl">90%</span></div>
+                    </div>
+                    <h3 class="mt-4 font-bold font-sport text-lg uppercase tracking-wider">Python</h3>
+                </div>
+
+                <!-- Skill 2 -->
+                <div class="text-center" data-aos="zoom-in" data-aos-delay="100">
+                    <div class="gauge-container">
+                        <div class="gauge-body"></div>
+                        <div class="gauge-fill bg-blue-500" style="transform: rotate(150deg);"></div>
+                        <div class="gauge-center"><span class="font-hud font-bold text-white text-xl">85%</span></div>
+                    </div>
+                    <h3 class="mt-4 font-bold font-sport text-lg uppercase tracking-wider">AWS Cloud</h3>
+                </div>
+
+                <!-- Skill 3 -->
+                <div class="text-center" data-aos="zoom-in" data-aos-delay="200">
+                    <div class="gauge-container">
+                        <div class="gauge-body"></div>
+                        <div class="gauge-fill bg-yellow-500" style="transform: rotate(140deg);"></div>
+                        <div class="gauge-center"><span class="font-hud font-bold text-white text-xl">80%</span></div>
+                    </div>
+                    <h3 class="mt-4 font-bold font-sport text-lg uppercase tracking-wider">JavaScript</h3>
+                </div>
+
+                <!-- Skill 4 -->
+                <div class="text-center" data-aos="zoom-in" data-aos-delay="300">
+                    <div class="gauge-container">
+                        <div class="gauge-body"></div>
+                        <div class="gauge-fill bg-green-500" style="transform: rotate(170deg);"></div>
+                        <div class="gauge-center"><span class="font-hud font-bold text-white text-xl">95%</span></div>
+                    </div>
+                    <h3 class="mt-4 font-bold font-sport text-lg uppercase tracking-wider">HTML/CSS</h3>
+                </div>
+            </div>
+            
+            <!-- Other Tools Grid -->
+            <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div class="p-4 border border-gray-800 rounded bg-zinc-900/50 hover:border-race-red transition cursor-crosshair">
+                    <i data-feather="git-branch" class="mx-auto mb-2 text-gray-400"></i>
+                    <span class="font-mono text-sm">Git & GitHub</span>
+                </div>
+                <div class="p-4 border border-gray-800 rounded bg-zinc-900/50 hover:border-race-red transition cursor-crosshair">
+                    <i data-feather="terminal" class="mx-auto mb-2 text-gray-400"></i>
+                    <span class="font-mono text-sm">VS Code</span>
+                </div>
+                <div class="p-4 border border-gray-800 rounded bg-zinc-900/50 hover:border-race-red transition cursor-crosshair">
+                    <i data-feather="grid" class="mx-auto mb-2 text-gray-400"></i>
+                    <span class="font-mono text-sm">MS Excel</span>
+                </div>
+                <div class="p-4 border border-gray-800 rounded bg-zinc-900/50 hover:border-race-red transition cursor-crosshair">
+                    <i data-feather="figma" class="mx-auto mb-2 text-gray-400"></i>
+                    <span class="font-mono text-sm">UI Design</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Education (Track Record) -->
+    <section id="education" class="py-20 bg-zinc-900">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl font-hud font-bold text-center mb-16 uppercase italic">Track <span class="text-white">Record</span></h2>
+            
+            <div class="relative max-w-4xl mx-auto">
+                <!-- Center Line (Road) -->
+                <div class="absolute left-0 md:left-1/2 transform md:-translate-x-1/2 h-full w-1 bg-dashed border-l-2 border-dashed border-gray-600"></div>
+
+                <!-- Item 1 -->
+                <div class="mb-12 flex flex-col md:flex-row items-center w-full">
+                    <div class="md:w-1/2 md:pr-8 text-right order-1 md:order-1 mb-4 md:mb-0">
+                        <div class="bg-black border border-gray-700 p-6 rounded-lg shadow-lg relative">
+                            <h3 class="text-xl font-bold font-hud text-race-red">B.E. Computer Science</h3>
+                            <p class="text-white mt-1">The Kavery Engineering College</p>
+                            <p class="text-sm text-gray-500 font-mono mt-2">2022 – 2026 | CGPA: 8.03</p>
+                            <!-- Connector Dot -->
+                            <div class="absolute top-1/2 -right-10 w-4 h-4 bg-race-red rounded-full hidden md:block border-2 border-black"></div>
+                        </div>
+                    </div>
+                    <div class="md:w-1/2 md:pl-8 order-2 md:order-2"></div>
+                </div>
+
+                <!-- Item 2 -->
+                <div class="mb-12 flex flex-col md:flex-row items-center w-full">
+                    <div class="md:w-1/2 md:pr-8 order-1 md:order-1"></div>
+                    <div class="md:w-1/2 md:pl-8 order-2 md:order-2">
+                        <div class="bg-black border border-gray-700 p-6 rounded-lg shadow-lg relative">
+                            <h3 class="text-xl font-bold font-hud text-blue-500">HSC (12th)</h3>
+                            <p class="text-white mt-1">GHSS Panankattur</p>
+                            <p class="text-sm text-gray-500 font-mono mt-2">2022 | 64%</p>
+                            <!-- Connector Dot -->
+                            <div class="absolute top-1/2 -left-10 w-4 h-4 bg-blue-500 rounded-full hidden md:block border-2 border-black"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Item 3 -->
+                <div class="mb-12 flex flex-col md:flex-row items-center w-full">
+                    <div class="md:w-1/2 md:pr-8 text-right order-1 md:order-1 mb-4 md:mb-0">
+                        <div class="bg-black border border-gray-700 p-6 rounded-lg shadow-lg relative">
+                            <h3 class="text-xl font-bold font-hud text-yellow-500">SSLC (10th)</h3>
+                            <p class="text-white mt-1">SIMS P Kalipatti</p>
+                            <p class="text-sm text-gray-500 font-mono mt-2">2020 | 71%</p>
+                            <!-- Connector Dot -->
+                            <div class="absolute top-1/2 -right-10 w-4 h-4 bg-yellow-500 rounded-full hidden md:block border-2 border-black"></div>
+                        </div>
+                    </div>
+                    <div class="md:w-1/2 md:pl-8 order-2 md:order-2"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Projects (Showroom) -->
+    <section id="projects" class="py-20 carbon-bg">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl font-hud font-bold text-center mb-16 uppercase italic">The <span class="text-race-red">Showroom</span></h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Card 1 -->
+                <div class="glass-panel p-6 rounded-xl relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 opacity-50"><i data-feather="shopping-cart" class="text-race-red"></i></div>
+                    <h3 class="text-2xl font-hud font-bold mb-2">Grocery E-Com</h3>
+                    <div class="h-1 w-10 bg-race-red mb-4"></div>
+                    <p class="text-gray-400 text-sm mb-6">High-performance grocery platform. Features responsive layout, seasonal produce showcase, and optimized checkout flow.</p>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">HTML5</span>
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">JS</span>
+                    </div>
+                    <div class="flex gap-4">
+                        <a href="https://dhanush9342.neocities.org/index%202" class="text-white hover:text-race-red font-bold flex items-center gap-1"><i data-feather="play-circle" class="w-4 h-4"></i> Test Drive</a>
+                        <a href="https://github.com/dhanush-a143" class="text-gray-400 hover:text-white flex items-center gap-1"><i data-feather="github" class="w-4 h-4"></i> Specs</a>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="glass-panel p-6 rounded-xl relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 opacity-50"><i data-feather="book-open" class="text-blue-500"></i></div>
+                    <h3 class="text-2xl font-hud font-bold mb-2">Course Reserve</h3>
+                    <div class="h-1 w-10 bg-blue-500 mb-4"></div>
+                    <p class="text-gray-400 text-sm mb-6">Dynamic reservation system for online education. Streamlined booking engine with form validation logic.</p>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">CSS3</span>
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">Frontend</span>
+                    </div>
+                    <div class="flex gap-4">
+                        <a href="#" class="text-white hover:text-blue-400 font-bold flex items-center gap-1"><i data-feather="play-circle" class="w-4 h-4"></i> Test Drive</a>
+                        <a href="https://github.com/dhanush-a143" class="text-gray-400 hover:text-white flex items-center gap-1"><i data-feather="github" class="w-4 h-4"></i> Specs</a>
+                    </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="glass-panel p-6 rounded-xl relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-2 opacity-50"><i data-feather="user" class="text-yellow-500"></i></div>
+                    <h3 class="text-2xl font-hud font-bold mb-2">Portfoliov1</h3>
+                    <div class="h-1 w-10 bg-yellow-500 mb-4"></div>
+                    <p class="text-gray-400 text-sm mb-6">My personal digital garage. Showcasing achievements, certifications, and technical milestones.</p>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">Three.js</span>
+                        <span class="px-2 py-1 text-xs bg-black border border-gray-700 text-gray-300 rounded font-mono">Tailwind</span>
+                    </div>
+                    <div class="flex gap-4">
+                        <a href="https://dhanush9342.neocities.org/index%202" class="text-white hover:text-yellow-400 font-bold flex items-center gap-1"><i data-feather="play-circle" class="w-4 h-4"></i> Test Drive</a>
+                        <a href="https://github.com/dhanush-a143" class="text-gray-400 hover:text-white flex items-center gap-1"><i data-feather="github" class="w-4 h-4"></i> Specs</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Certifications (Trophy Cabinet) -->
+    <section id="certifications" class="py-20 bg-[#0a0a0a]">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl font-hud font-bold text-center mb-12 uppercase italic">Trophy <span class="text-yellow-500">Cabinet</span></h2>
+            
+            <!-- Scrolling Marquee -->
+            <div class="overflow-hidden relative w-full">
+                <div class="flex gap-6 animate-[scroll_20s_linear_infinite] hover:pause w-max">
+                    <!-- Cert 1 -->
+                    <div class="w-80 bg-zinc-900 border border-zinc-800 p-5 rounded flex-shrink-0 hover:border-race-red transition">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Full Stack Masterclass</h4>
+                            <i data-feather="award" class="text-race-red"></i>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-3">Novi Tech R&D • 2025</p>
+                        <a href="https://drive.google.com/file/d/151HVH9zxvQo6CouTwCBEP0UIiJMLlaOG/view?usp=drivesdk" class="text-sm text-blue-400 hover:underline">View License</a>
+                    </div>
+
+                    <!-- Cert 2 -->
+                    <div class="w-80 bg-zinc-900 border border-zinc-800 p-5 rounded flex-shrink-0 hover:border-race-red transition">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Infosys Foundation</h4>
+                            <i data-feather="award" class="text-blue-500"></i>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-3">Infosys Springboard • Grade A+</p>
+                        <a href="https://drive.google.com/file/d/1zLfe5Q4I7h-IcZuNguPglD9eJ7J2rBw1/view?usp=drivesdk" class="text-sm text-blue-400 hover:underline">View License</a>
+                    </div>
+
+                    <!-- Cert 3 -->
+                    <div class="w-80 bg-zinc-900 border border-zinc-800 p-5 rounded flex-shrink-0 hover:border-race-red transition">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">AWS Beginners</h4>
+                            <i data-feather="cloud" class="text-yellow-500"></i>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-3">Simplilearn • 2025</p>
+                        <a href="https://drive.google.com/file/d/14Bvfya3R0MdhXwv_UBfmk33w52nx-VB_/view?usp=drivesdk" class="text-sm text-blue-400 hover:underline">View License</a>
+                    </div>
+
+                    <!-- Cert 4 -->
+                    <div class="w-80 bg-zinc-900 border border-zinc-800 p-5 rounded flex-shrink-0 hover:border-race-red transition">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Java Internship</h4>
+                            <i data-feather="code" class="text-green-500"></i>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-3">Odugaatech Pvt.Ltd • 2025</p>
+                        <a href="https://drive.google.com/file/d/1wHu3jZtYq_86r1DMq742ntVzx5s2RreK/view?usp=drivesdk" class="text-sm text-blue-400 hover:underline">View License</a>
+                    </div>
+                     <!-- Cert 5 -->
+                     <div class="w-80 bg-zinc-900 border border-zinc-800 p-5 rounded flex-shrink-0 hover:border-race-red transition">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Intro to Cloud</h4>
+                            <i data-feather="cloud-lightning" class="text-purple-500"></i>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-3">Infosys Springboard • 2025</p>
+                        <a href="https://drive.google.com/file/d/1XJ4TwpyCCkmr4aDZk9K9TNOHHilFAfSD/view?usp=drivesdk" class="text-sm text-blue-400 hover:underline">View License</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact (Pit Stop) -->
+    <section id="contact" class="py-20 relative">
+        <div class="container mx-auto px-6 text-center max-w-2xl">
+            <h2 class="text-4xl font-hud font-bold mb-8 uppercase italic">Pit <span class="text-race-red">Stop</span></h2>
+            <p class="text-gray-400 mb-10">Have a project engine that needs tuning? Or looking for a co-driver for your next venture? Pull over and say hello.</p>
+            
+            <form class="space-y-4 text-left p-8 bg-zinc-900/50 border border-zinc-800 rounded-xl shadow-[0_0_30px_rgba(0,0,0,0.5)]">
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs uppercase text-gray-500 font-bold ml-1">Driver Name</label>
+                        <input type="text" class="w-full bg-black border border-gray-700 text-white p-3 rounded focus:outline-none focus:border-race-red transition">
+                    </div>
+                    <div>
+                        <label class="text-xs uppercase text-gray-500 font-bold ml-1">Frequency (Email)</label>
+                        <input type="email" class="w-full bg-black border border-gray-700 text-white p-3 rounded focus:outline-none focus:border-race-red transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs uppercase text-gray-500 font-bold ml-1">Transmission (Message)</label>
+                    <textarea rows="4" class="w-full bg-black border border-gray-700 text-white p-3 rounded focus:outline-none focus:border-race-red transition"></textarea>
+                </div>
+                <button class="w-full py-4 bg-race-red hover:bg-red-700 text-white font-bold font-hud uppercase tracking-widest rounded skew-x-12-neg transition shadow-lg shadow-red-900/50">
+                    <span class="block transform skew-x-12">Ignite Message</span>
+                </button>
+            </form>
+
+            <div class="mt-12 flex justify-center space-x-8">
+                <div class="flex flex-col items-center">
+                    <div class="w-12 h-12 bg-zinc-800 rounded-full flex items-center justify-center mb-2 text-race-red"><i data-feather="phone"></i></div>
+                    <span class="text-sm text-gray-400">+91 93421 99197</span>
+                </div>
+                <div class="flex flex-col items-center">
+                    <div class="w-12 h-12 bg-zinc-800 rounded-full flex items-center justify-center mb-2 text-blue-500"><i data-feather="map-pin"></i></div>
+                    <span class="text-sm text-gray-400">Salem, TN</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-black py-8 border-t border-gray-900 text-center">
+        <p class="font-hud text-gray-500 text-sm">© 2025 Dhanush A. Built for Speed.</p>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // Init Icons & AOS
+        feather.replace();
+        AOS.init({ once: true });
+
+        // Mobile Menu
+        const menuBtn = document.getElementById('menu-button');
+        const mobileMenu = document.getElementById('mobile-menu');
+        menuBtn.addEventListener('click', () => {
+            mobileMenu.classList.toggle('hidden');
+        });
+
+        // 3D Three.js Warp Speed Effect
+        const scene = new THREE.Scene();
+        // Add light fog for depth
+        scene.fog = new THREE.FogExp2(0x000000, 0.001);
+        
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+        camera.position.z = 1;
+        camera.rotation.x = Math.PI/2;
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Create Star/Dust particles
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 6000;
+        const positions = new Float32Array(starCount * 3);
+        const velocities = [];
+
+        for(let i=0; i<starCount; i++) {
+            positions[i*3] = (Math.random() - 0.5) * 600;
+            positions[i*3+1] = (Math.random() - 0.5) * 600;
+            positions[i*3+2] = (Math.random() - 0.5) * 600;
+            velocities.push(0);
+        }
+
+        starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        
+        // Simple white material
+        const starMat = new THREE.PointsMaterial({
+            color: 0xaaaaaa,
+            size: 0.7,
+            transparent: true
+        });
+
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        // Animation Loop
+        function animate() {
+            const positions = starGeo.attributes.position.array;
+            
+            for(let i=0; i<starCount; i++) {
+                // Move stars towards camera (Y axis in this rotation)
+                positions[i*3+1] -= 2; // Speed
+                
+                // Reset if behind camera
+                if(positions[i*3+1] < -300) {
+                    positions[i*3+1] = 300;
+                }
+            }
+            starGeo.attributes.position.needsUpdate = true;
+            
+            // Gentle rotation
+            stars.rotation.y += 0.002;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+
+        // Marquee infinite scroll fix (duplicate content)
+        const marqueeContainer = document.querySelector('.animate-\\[scroll_20s_linear_infinite\\]');
+        if(marqueeContainer) {
+            marqueeContainer.innerHTML += marqueeContainer.innerHTML;
+        }
+    </script>
+</body>
+</html>
